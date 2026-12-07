@@ -1,0 +1,20 @@
+import { Test, TestingModule } from '@nestjs/testing';
+import { BillingController } from './billing.controller.js';
+import { BillingService } from './billing.service.js';
+
+describe('BillingController', () => {
+  let controller: BillingController;
+
+  beforeEach(async () => {
+    const module: TestingModule = await Test.createTestingModule({
+      controllers: [BillingController],
+      providers: [{ provide: BillingService, useValue: {} }],
+    }).compile();
+
+    controller = module.get<BillingController>(BillingController);
+  });
+
+  it('should be defined', () => {
+    expect(controller).toBeDefined();
+  });
+});

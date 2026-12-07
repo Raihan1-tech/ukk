@@ -1,0 +1,150 @@
+// // This is your Prisma schema file,
+// // learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// // Get a free hosted Postgres database in seconds: `npx create-db`
+
+// generator client {
+//   provider = "prisma-client"
+//   output   = "../generated/prisma"
+// }
+
+// datasource db {
+//   provider = "postgresql"
+// }
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ENUMS
+
+enum UserRole {
+  ADMIN
+  CUSTOMER
+
+  @@map("user_role")
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  INACTIVE
+
+  @@map("subscription_status")
+}
+
+enum BillingStatus {
+  UNPAID
+  WAITING_VERIFICATION
+  PAID
+
+  @@map("billing_status")
+}
+
+enum PaymentStatus {
+  PENDING
+  APPROVED
+  REJECTED
+
+  @@map("payment_status")
+}
+
+// USERS
+
+model Users {
+  id        String   @id @default(uuid())
+  name      String
+  email     String   @unique
+  password  String
+  role      UserRole
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  subscriptions    Subscription[] @relation("UserSubscriptions")
+  verifiedPayments Payment[]      @relation("PaymentVerifier")
+
+  @@map("users")
+}
+
+// SERVICE PROVIDER
+
+model ServiceProvider {
+  id            String   @id @default(uuid())
+  name          String
+  description   String?
+  speed         Int
+  pricePerMonth Decimal  @map("price_per_month")
+  isActive      Boolean  @default(true) @map("is_active")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  subscriptions Subscription[]
+
+  @@map("service_providers")
+}
+
+// SUBSCRIPTION
+
+model Subscription {
+  id                String             @id @default(uuid())
+  userId            String             @map("user_id")
+  serviceProviderId String             @map("service_provider_id")
+  status            SubscriptionStatus @default(ACTIVE)
+  registeredAt      DateTime           @default(now()) @map("registered_at")
+  createdAt         DateTime           @default(now()) @map("created_at")
+  updatedAt         DateTime           @updatedAt @map("updated_at")
+
+  users           Users           @relation("UserSubscriptions", fields: [userId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  serviceProvider ServiceProvider @relation(fields: [serviceProviderId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  billings Billing[]
+
+  @@index([userId])
+  @@index([serviceProviderId])
+  @@map("subscriptions")
+}
+
+// BILLING
+
+model Billing {
+  id             String        @id @default(uuid())
+  subscriptionId String        @map("subscription_id")
+  periodMonth    Int           @map("period_month")
+  periodYear     Int           @map("period_year")
+  amount         Decimal       @db.Decimal(12, 2)
+  dueDate        DateTime      @map("due_date")
+  status         BillingStatus @default(UNPAID)
+  createdAt      DateTime      @default(now()) @map("created_at")
+  updatedAt      DateTime      @updatedAt @map("updated_at")
+
+  subscription Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  payment      Payment?
+
+  @@unique([subscriptionId, periodMonth, periodYear])
+  @@index([subscriptionId])
+  @@map("billings")
+}
+
+// PAYMENT
+
+model Payment {
+  id            String        @id @default(uuid())
+  billingId     String        @unique @map("billing_id")
+  paymentProof  String        @map("payment_proof")
+  status        PaymentStatus @default(PENDING)
+  verifiedBy    String?
+  verifiedAt    DateTime?
+  rejectionNote String?
+  createdAt     DateTime      @default(now()) @map("created_at")
+  updatedAt     DateTime      @updatedAt @map("updated_at")
+
+  billing  Billing @relation(fields: [billingId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  verifier Users?  @relation("PaymentVerifier", fields: [verifiedBy], references: [id], onDelete: SetNull, onUpdate: Cascade)
+
+  @@index([verifiedBy])
+  @@map("payments")
+}
